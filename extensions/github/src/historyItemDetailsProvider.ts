@@ -7,7 +7,7 @@ import { Command, l10n, LogOutputChannel, workspace } from 'vscode';
 import type { API, AvatarQuery, AvatarQueryCommit, Repository, SourceControlHistoryItemDetailsProvider } from './typings/git.d.ts';
 import { DisposableStore, getRepositoryDefaultRemote, getRepositoryDefaultRemoteUrl, getRepositoryFromUrl, groupBy, sequentialize } from './util.js';
 import { AuthenticationError, GitHubService } from './auth.js';
-import { getAvatarLink } from './links.js';
+import { NoReplyAvatarProvider } from './noReplyAvatarProvider.js';
 
 const ISSUE_EXPRESSION = /(([A-Za-z0-9_.\-]+)\/([A-Za-z0-9_.\-]+))?(#|GH-)([1-9][0-9]*)($|\b)/g;
 
@@ -44,17 +44,23 @@ export class GitHubSourceControlHistoryItemDetailsProvider implements SourceCont
 	private _isUserAuthenticated = true;
 	private readonly _store = new Map<string, GitHubRepositoryStore>();
 	private readonly _disposables = new DisposableStore();
+	private readonly _noReplyAvatars: NoReplyAvatarProvider;
 
 	constructor(
 		private readonly _gitAPI: API,
 		private readonly _githubService: GitHubService,
 		private readonly _logger: LogOutputChannel
 	) {
+		this._noReplyAvatars = new NoReplyAvatarProvider(async id => {
+			const client = await this._githubService.getClient(true);
+			return client.users.getById(id);
+		});
 		this._disposables.add(this._gitAPI.onDidCloseRepository(repository => this._onDidCloseRepository(repository)));
 
 		this._disposables.add(this._githubService.onDidChangeSessions(() => {
 			this._isUserAuthenticated = true;
 			this._store.clear();
+			this._noReplyAvatars.clear();
 		}));
 
 		this._disposables.add(workspace.onDidChangeConfiguration(e => {
@@ -63,6 +69,7 @@ export class GitHubSourceControlHistoryItemDetailsProvider implements SourceCont
 			}
 
 			this._store.clear();
+			this._noReplyAvatars.clear();
 		}));
 	}
 
@@ -106,8 +113,9 @@ export class GitHubSourceControlHistoryItemDetailsProvider implements SourceCont
 				}
 
 				// Query the in-memory cache for the user
+				const userIdFromEmail = getUserIdFromNoReplyEmail(commits[0].authorEmail);
 				const avatarUrl = repositoryStore.users.find(
-					user => user.email === commits[0].authorEmail || user.name === commits[0].authorName)?.avatarUrl;
+					user => user.email === commits[0].authorEmail || (!userIdFromEmail && user.name === commits[0].authorName))?.avatarUrl;
 
 				// Cache hit
 				if (avatarUrl) {
@@ -124,11 +132,10 @@ export class GitHubSourceControlHistoryItemDetailsProvider implements SourceCont
 					return;
 				}
 
-				// Try to extract the user identifier from GitHub no-reply emails
-				const userIdFromEmail = getUserIdFromNoReplyEmail(commits[0].authorEmail);
+				// Resolve GitHub no-reply account IDs; App avatar IDs may differ.
 				if (userIdFromEmail) {
 					logs.email += commits.length;
-					const avatarUrl = getAvatarLink(userIdFromEmail, query.size);
+					const avatarUrl = await this._noReplyAvatars.getAvatar(userIdFromEmail, query.size);
 					commits.forEach(({ hash }) => results.set(hash, avatarUrl));
 					return;
 				}
@@ -296,6 +303,7 @@ export class GitHubSourceControlHistoryItemDetailsProvider implements SourceCont
 	}
 
 	dispose(): void {
+		this._noReplyAvatars.clear();
 		this._disposables.dispose();
 	}
 }

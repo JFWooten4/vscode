@@ -136,6 +136,10 @@ export class MainThreadGitHub extends Disposable implements MainThreadGitHubShap
 		return this._runAuthenticated(handle, token, (client, cancellationToken, options) => client.users.getAuthenticated(cancellationToken, options));
 	}
 
+	async $getGitHubUserById(handle: number, accountId: number, token: CancellationToken): Promise<GitHubResultDto<User>> {
+		return this._runAuthenticated(handle, token, (client, cancellationToken, options) => client.users.getById(validateRequest(accountId, parse.positiveInteger), cancellationToken, options));
+	}
+
 	async $getGitHubRepository(handle: number, repository: RepositoryRef, token: CancellationToken): Promise<GitHubResultDto<Repository>> {
 		return this._runAuthenticated(handle, token, (client, cancellationToken, options) => client.repositories.get({ owner: repository?.owner, repo: repository?.repo }, cancellationToken, options));
 	}

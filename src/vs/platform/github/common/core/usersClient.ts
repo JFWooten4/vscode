@@ -37,6 +37,17 @@ export class UsersClient implements IUsersClient {
 		}, cancellationToken, parseUser);
 	}
 
+	async getById(accountId: number, cancellationToken: CancellationToken, options?: ApiRequestOptions): Promise<User> {
+		return this._client.request({
+			domain: 'users',
+			method: 'GET',
+			path: `/user/${parse.positiveInteger(accountId)}`,
+			authentication: 'optional',
+			expectedStatus: 200,
+			options
+		}, cancellationToken, parseUser);
+	}
+
 	async listEmails(cancellationToken: CancellationToken, options?: ApiPaginationOptions<PageOptions>): Promise<readonly UserEmail[]> {
 		const { query, ...requestOptions } = options ?? {};
 		return this._client.requestPages({

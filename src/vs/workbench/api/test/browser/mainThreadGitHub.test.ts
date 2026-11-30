@@ -165,6 +165,9 @@ suite('MainThreadGitHub', () => {
 							return assert.fail(`Unexpected query ${operation}`);
 					}
 				}
+				if (url.pathname === '/user/42') {
+					return { ...repositoryResponse().owner, id: 42, type: 'Bot', avatar_url: 'https://avatars.githubusercontent.com/in/10?v=4', name: null, email: null, bio: null, location: null };
+				}
 				if (url.pathname === '/user') {
 					return { ...repositoryResponse().owner, name: null, email: null, bio: null, location: null };
 				}
@@ -185,6 +188,7 @@ suite('MainThreadGitHub', () => {
 		const client = store.add(await api.getClient('selected'));
 		const repository = { owner: 'o', repo: 'r' };
 		const currentUser = await client.users.getAuthenticated();
+		const bot = await client.users.getById(42);
 		const fetched = await client.repositories.get(repository);
 		const listed = await client.repositories.listForAuthenticatedUser({ sort: 'updated', per_page: 100 });
 		const searched = await client.search.repositories('o/r fork:true');
@@ -201,6 +205,7 @@ suite('MainThreadGitHub', () => {
 		const author = await client.repositories.getCommitAuthor(repository, 'HEAD');
 
 		assert.deepStrictEqual({
+			bot: [bot.id, bot.type, bot.avatar_url],
 			login: currentUser.login, name: fetched.full_name, listed: listed.length, clone: searched[0].clone_url,
 			branches: branches.map(branch => branch.name), pulls: pulls.map(pull => pull.number), created: created.number,
 			viewer, rulesets: rulesets?.nodes, users: assignable?.nodes, author: author?.user,
@@ -211,11 +216,12 @@ suite('MainThreadGitHub', () => {
 			createdBody: requests.find(request => request.method === 'POST' && request.path === '/user/repos')?.body,
 			graphql,
 		}, {
+			bot: [42, 'Bot', 'https://avatars.githubusercontent.com/in/10?v=4'],
 			login: 'o', name: 'o/r', listed: 1, clone: 'https://github.com/o/r.git', branches: ['main'], pulls: [42], created: 42,
 			viewer: { viewerPermission: 'WRITE', defaultBranchRef: { name: 'main' } }, rulesets: [null, ruleset], users: [null, user],
 			author: { id: user.id, login: user.login }, caller: ['extension.vscode.github'], identity: [['selected', 'account-alice']],
 			rest: [
-				['GET', '/user', 200], ['GET', '/repos/o/r', 200], ['GET', '/user/repos?per_page=100&sort=updated', 200],
+				['GET', '/user', 200], ['GET', '/user/42', 200], ['GET', '/repos/o/r', 200], ['GET', '/user/repos?per_page=100&sort=updated', 200],
 				['GET', '/search/repositories?sort=stars&q=o%2Fr+fork%3Atrue', 200], ['GET', '/repos/o/r/branches?page=2&per_page=100', 200],
 				['POST', '/user/repos', 201], ['POST', '/repos/o/r/forks', 202],
 				['GET', '/repos/o/r/pulls?head=o%3Afeature&state=all', 200], ['POST', '/repos/o/r/pulls', 201],

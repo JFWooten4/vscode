@@ -41,6 +41,9 @@ export interface IUsersClient {
 	/** GET /users/{username}: read a public user profile. */
 	get(username: string, cancellationToken: CancellationToken, options?: ApiRequestOptions): Promise<User>;
 
+	/** GET /user/{account_id}: read a public user profile by its durable account ID. */
+	getById(accountId: number, cancellationToken: CancellationToken, options?: ApiRequestOptions): Promise<User>;
+
 	/** GET /user/emails: read one page of email addresses with the required user permission. */
 	listEmails(cancellationToken: CancellationToken, options?: ApiPaginationOptions<PageOptions>): Promise<readonly UserEmail[]>;
 }

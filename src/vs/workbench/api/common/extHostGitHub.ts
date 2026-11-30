@@ -58,6 +58,7 @@ export class ExtHostGitHub {
 		});
 		const users = Object.freeze<internalGitHub.GitHubClient['users']>({
 			getAuthenticated: token => client.run(token, (handle, token) => this._proxy.$getGitHubUser(handle, token)),
+			getById: (accountId, token) => client.run(token, (handle, token) => this._proxy.$getGitHubUserById(handle, accountId, token)),
 		});
 		const search = Object.freeze<internalGitHub.GitHubClient['search']>({
 			repositories: (query, token) => client.run(token, (handle, token) => this._proxy.$searchGitHubRepositories(handle, query, token)),
